@@ -6,6 +6,19 @@ compiler versions it builds with.
 
 ## Unreleased
 
+### Requirements
+
+- Needs grav 1.17.0 or later.
+
+### Requests
+
+- `withContext(ctx)` (also on `Fetch` and pool requests): a `Context` bounds the
+  request. Each try waits no longer than the deadline allows, retries and the
+  waits between them stop once it ends, and the request throws the context's
+  `CancelledError` or `TimeoutError`. Pass `req.context()` in a handler.
+- With grav 1.17, a request sent inside a traced request is a client span with a
+  `traceparent` header, and `zstd` and `br` responses are decoded.
+
 ## 0.2.0 (2026-11-25)
 
 Needs grav 1.13.0 or newer.

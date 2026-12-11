@@ -1,6 +1,6 @@
 name = "apogee-http-client"
 lib = "src/http_client.grav"
-grav = ">=1.13.0"
+grav = ">=1.17.0"
 paths = ["src"]
 
 [dependencies]

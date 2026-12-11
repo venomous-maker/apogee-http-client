@@ -33,10 +33,17 @@ Start with `Fetch.request()` or any of these, and chain:
 | `asJson()` (the default), `asForm()`, `withBody(text, contentType)`, `attach(name, bytes, filename, type)` | bodies; `data` is JSON-plain (maps, arrays, scalars) |
 | `timeoutMs(ms)`, `timeoutSeconds(s)`, `withoutRedirecting()`, `maxRedirects(n)` | |
 | `retry(times, sleepMs, when = null, throwOnFailure = true, exponential = false)` | tries again after a connection error, a 5xx or a 429 (or when `when(response, exception)` says so); doubles the wait with `exponential`; throws `HttpClientException` when the last try fails |
+| `withContext(ctx)` | bounds the request by a `Context` (grav 1.17): each try waits no longer than its deadline allows, and retries and their waits stop when it ends, throwing its `CancelledError` or `TimeoutError` |
 | `get(url, query)`, `head`, `post(url, data)`, `put`, `patch`, `delete`, `send(method, url, data, query)` | send it |
 
 `Fetch.withToken(...)`, `Fetch.get(...)` and the rest are shortcuts for
 `Fetch.request()....`. `Fetch.instance().globalHeaders` go on every request.
+
+In an Apogee handler, `Fetch.withContext(req.context())` stops a call to
+another service when the request it serves times out. Inside a traced request
+(grav 1.17's `std/sys/trace`) each call is a client span and carries a
+`traceparent` header, so the service called continues the same trace. Responses
+in `zstd`, `br`, `gzip` or `deflate` are decoded as they arrive.
 
 ## Responses
 

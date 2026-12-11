@@ -179,3 +179,30 @@ test "retries: a server's Retry-After, capped; jittered exponential waits" {
     assertEq(Fetch.request().retry(3, 5, null, true, true, 40).get("https://api.example.com/flaky2").body(), "ok")
     assertEq(tries, 3)
 }
+
+test "a context bounds a request: its deadline, its retries and their waits" {
+    Fetch.reset()
+    let s = server()
+    let base = "http://127.0.0.1:${s.port()}"
+    let caught = ""
+    let t0 = Time.monotonicMs()
+    try { Fetch.withContext(Context.withTimeout(100)).get(base + "/slow") } catch (e: TimeoutError) { caught = e.message() }
+    assertEq(caught, "deadline exceeded")
+    assert(Time.monotonicMs() - t0 < 280, "it did not wait for the 300 ms answer")
+    assertEq(Fetch.withContext(Context.withTimeout(5000)).get(base + "/slow").body(), "slow")   // in time
+
+    let tries = 0
+    Fetch.fakeUsing("api.example.com/down", fn(r: ClientRequest) -> ClientResponse { tries += 1; return Fetch.reply("no", 503) })
+    t0 = Time.monotonicMs()
+    caught = ""
+    try { Fetch.withContext(Context.withTimeout(150)).retry(10, 1000).get("https://api.example.com/down") } catch (e: TimeoutError) { caught = e.message() }
+    assertEq("${tries} ${caught}", "1 deadline exceeded")                // the 1 s wait was cut short
+    assert(Time.monotonicMs() - t0 < 900, "it stopped at the deadline")
+    let ended = Context.withCancel()
+    ended.cancel("user left")
+    try { Fetch.withContext(ended).get("https://api.example.com/down") } catch (e: CancelledError) { caught = e.message() }
+    assertEq(caught, "user left")
+    assertEq(tries, 1)                                                   // nothing was sent
+    Fetch.reset()
+    s.stop()
+}

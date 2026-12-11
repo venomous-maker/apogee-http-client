@@ -388,6 +388,7 @@ namespace apogee {
         private retryWhen: fn(ClientResponse, Exception) -> bool = null
         private throwAfterRetries: bool = true
         private redirects: int = 5
+        private ctx: Context = null
 
         constructor(factory: HttpFactory) {
             self.factory = factory;
@@ -455,6 +456,14 @@ namespace apogee {
         }
         fn timeoutSeconds(s: int) -> PendingRequest {
             self.timeout = s * 1000
+            return self
+        }
+        // Bounds the request by `ctx` (a Context, as req.context() gives): each try
+        // waits no longer than its deadline allows, retries and the waits between
+        // them stop once it ends, and the request then throws its CancelledError
+        // or TimeoutError.
+        fn withContext(ctx: Context) -> PendingRequest {
+            self.ctx = ctx
             return self
         }
         fn withoutRedirecting() -> PendingRequest {
@@ -540,7 +549,11 @@ namespace apogee {
             while (true) {
                 let res: ClientResponse = null;
                 let error: Exception = null;
-                try { res = self.once(req); } catch (e: HttpClientException) { throw e; } catch (e: Exception) { error = e; }
+                if (self.ctx != null) { self.ctx.check(); }
+                try { res = self.once(req); } catch (e: HttpClientException) { throw e; } catch (e: Exception) {
+                    if (self.ctx != null && self.ctx.isCancelled()) { self.ctx.check(); }   // (it ended: no retry)
+                    error = e;
+                }
                 let again = false;
                 if (attempt < self.tries) {
                     let when = self.retryWhen;
@@ -559,7 +572,10 @@ namespace apogee {
                     if (asked > wait) { wait = asked; }
                 }
                 if (wait > self.maxSleepMs && self.maxSleepMs > 0) { wait = self.maxSleepMs; }
-                if (wait > 0) { Time.sleepMs(wait); }
+                if (wait > 0) {
+                    if (self.ctx == null) { Time.sleepMs(wait); }
+                    else if (!self.ctx.sleep(wait)) { self.ctx.check(); }
+                }
                 attempt += 1;
             }
             return null;
@@ -587,7 +603,13 @@ namespace apogee {
             let c = self.factory.takeClient();
             c.timeoutMs = self.timeout;
             c.maxRedirects = self.redirects;
-            let res = c.send(req.method, req.url, req.body.size() == 0 && req.contentType == "" ? null : req.body, req.contentType, req.headers);
+            let body = req.body.size() == 0 && req.contentType == "" ? null : req.body;
+            let res: HttpResponse = null;
+            if (self.ctx == null) { res = c.send(req.method, req.url, body, req.contentType, req.headers); }
+            else {
+                try { res = c.send(req.method, req.url, body, req.contentType, req.headers, self.ctx); }
+                catch (e: Exception) { c.close(); throw e; }      // (cut short: the connection is not reused)
+            }
             self.factory.giveBack(c);
             return ClientResponse.of(res);
         }
@@ -677,6 +699,10 @@ namespace apogee {
             self.request.timeoutMs(ms)
             return self
         }
+        fn withContext(ctx: Context) -> PoolRequest {
+            self.request.withContext(ctx)
+            return self
+        }
         fn retry(times: int, sleepMs: long = 0) -> PoolRequest {
             self.request.retry(times, sleepMs)
             return self
@@ -762,6 +788,9 @@ namespace apogee {
         }
         static fn timeoutMs(ms: int) -> PendingRequest {
             return Fetch.request().timeoutMs(ms);
+        }
+        static fn withContext(ctx: Context) -> PendingRequest {
+            return Fetch.request().withContext(ctx);
         }
         static fn retry(times: int, sleepMs: long = 0) -> PendingRequest {
             return Fetch.request().retry(times, sleepMs);
