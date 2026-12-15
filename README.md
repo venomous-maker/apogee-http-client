@@ -51,7 +51,7 @@ in `zstd`, `br`, `gzip` or `deflate` are decoded as they arrive.
 `ok()`, `successful()`, `redirect()`, `failed()`, `clientError()`,
 `serverError()`, `notFound()`, `unauthorized()`, `forbidden()`,
 `tooManyRequests()`, `throwIfFailed()`, `elapsedMs`, and the `request` it
-answers. A connection that fails throws `HttpClientException` (its `response`
+answers. A POST or PATCH is never repeated unless `retry` asks for it. A connection that fails throws `HttpClientException` (its `response`
 is null).
 
 ## Pools
