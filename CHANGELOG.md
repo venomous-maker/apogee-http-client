@@ -6,6 +6,15 @@ compiler versions it builds with.
 
 ## Unreleased
 
+## 0.3.1 (2026-12-15)
+
+### Fixed
+
+- A POST or PATCH that timed out could be sent a second time when an earlier request had
+  left a connection open: the server then did it twice (two payments). Such requests now
+  have a connection of their own and are sent once.
+- A POST's timeout was that of the request which had opened its connection.
+
 ## 0.3.0 (2026-12-11)
 
 ### Requirements
