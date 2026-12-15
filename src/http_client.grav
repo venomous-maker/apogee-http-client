@@ -591,6 +591,13 @@ namespace apogee {
             let ms = (at.unix() - Time.now()) * 1000;
             return ms > 0 ? ms : 0 as long;
         }
+        // Methods that do no more the second time than the first (RFC 9110, 9.2.2).
+        private static fn repeatable(method: string) -> bool {
+            switch (Str.upper(method)) {
+                case "GET", "HEAD", "OPTIONS", "TRACE", "PUT", "DELETE": { return true; }
+            }
+            return false;
+        }
         // One try: a fake's answer, or the network's.
         private fn once(req: ClientRequest) -> ClientResponse {
             if (self.factory.faking) {
@@ -603,6 +610,10 @@ namespace apogee {
             let c = self.factory.takeClient();
             c.timeoutMs = self.timeout;
             c.maxRedirects = self.redirects;
+            // The client below sends a request again when a kept connection fails before an answer,
+            // which a timeout also looks like. The server may have acted on it, so whatever must not
+            // happen twice (a POST: a payment, an order) goes on a connection of its own.
+            c.keepAlive = PendingRequest.repeatable(req.method);
             let body = req.body.size() == 0 && req.contentType == "" ? null : req.body;
             let res: HttpResponse = null;
             if (self.ctx == null) { res = c.send(req.method, req.url, body, req.contentType, req.headers); }
