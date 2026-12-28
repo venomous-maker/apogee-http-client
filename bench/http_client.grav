@@ -1,0 +1,20 @@
+// grav bench bench/http_client.grav — JSON bodies, and a request answered by a fake.
+import "std"
+import "../src/http_client.grav"
+use apogee.*
+
+class B {
+    static rows: Array<any> = B.make()
+    static n: long = 0
+    static fn make() -> Array<any> {
+        let out = new Array<any>()
+        for (i in 0..50) {
+            let m = new HashMap<string, any>()
+            m.put("id", i); m.put("name", "User " + str(i)); m.put("email", "user" + str(i) + "@example.com"); m.put("active", i % 2 == 0); m.put("score", 1.5)
+            out.push(m)
+        }
+        return out
+    }
+}
+bench "JSON body: 50 rows" { B.n += JsonBody.encode(B.rows).length }
+bench "JSON body: one row" { B.n += JsonBody.encode(B.rows[0]).length }
