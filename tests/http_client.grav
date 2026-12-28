@@ -222,3 +222,19 @@ test "a context bounds a request: its deadline, its retries and their waits" {
     Fetch.reset()
     s.stop()
 }
+
+test "JSON bodies: every plain value, nested, escaped" {
+    let m = new HashMap<string, any>()
+    m.put("s", "a\"b\\c\n\u{e9}")
+    m.put("n", null)
+    m.put("t", true)
+    m.put("i", 42)
+    m.put("d", 1.5)
+    m.put("list", [1, "two", null, [3.25]])
+    m.put("names", {"k\"": "v"})
+    m.put("json", Json.parse("{\"x\":[1,2]}"))
+    let text = JsonBody.encode(m)
+    assertEq(text, JsonBody.of(m).toJson())                    // the same text as through a JsonValue
+    assertEq(Json.parse(text).toJson(), text)
+    assertEq("${JsonBody.encode(null)} ${JsonBody.encode("x")} ${JsonBody.encode(new Array<any>())} ${JsonBody.encode(new HashMap<string, any>())}", "null \"x\" [] {}")
+}
