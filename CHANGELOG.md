@@ -6,6 +6,8 @@ compiler versions it builds with.
 
 ## Unreleased
 
+- Needs grav 1.24.0 or later, and the new releases of the packages it depends on.
+
 ### Changed
 
 - JSON bodies are written straight to text: about 40% less work for a list of 50 objects.
