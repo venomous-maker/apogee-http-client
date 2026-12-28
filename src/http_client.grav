@@ -585,8 +585,7 @@ namespace apogee {
             let v = Str.trim(value);
             if (v == "") { return 0; }
             if (Str.isDigits(v)) { return Format.toLongOr(v, 0) * 1000; }
-            let at: DateTime = null;
-            try { at = DateTime.parseHttpDate(v); } catch (e: Exception) { return 0; }
+            let at = DateTime.parseHttpDate(v);
             if (at == null) { return 0; }
             let ms = (at.unix() - Time.now()) * 1000;
             return ms > 0 ? ms : 0 as long;
@@ -638,7 +637,37 @@ namespace apogee {
     // those, JsonValue) as JSON text.
     class JsonBody {
         static fn encode(v: any) -> string {
-            return JsonBody.of(v).toJson();
+            if (v is string) { return Json.quote(v as string); }
+            let sb = new StringBuilder();
+            JsonBody.write(v, sb);
+            return sb.toString();
+        }
+        // `v` as JSON at the end of `sb`, without building a JsonValue for each part.
+        private static fn write(v: any, sb: StringBuilder) {
+            if (v is string) { sb.append(Json.quote(v as string)); }
+            else if (v is HashMap<string, any>) {
+                sb.appendChar(123);
+                let first = true;
+                (v as HashMap<string, any>).forEach(fn(k: string, x: any) {
+                    if (first) { first = false; } else { sb.appendChar(44); }
+                    sb.append(Json.quote(k)).appendChar(58);
+                    JsonBody.write(x, sb);
+                });
+                sb.appendChar(125);
+            }
+            else if (v is Array<any>) {
+                sb.appendChar(91);
+                let first = true;
+                for (x in v as Array<any>) {
+                    if (first) { first = false; } else { sb.appendChar(44); }
+                    JsonBody.write(x, sb);
+                }
+                sb.appendChar(93);
+            }
+            else if (v == null) { sb.append("null"); }
+            else if (v is bool) { sb.append(v as bool ? "true" : "false"); }
+            else if (v is long) { sb.append(str(v as long)); }
+            else { sb.append(JsonBody.of(v).toJson()); }
         }
         static fn of(v: any) -> JsonValue {
             if (v == null) { return Json.nil(); }
